@@ -44,6 +44,38 @@ curl -X POST http://localhost:3001/webhooks/sms \
   -d '{"from":"+919876543210","text":"A구역 12열 34번 콜라 두개랑 사모사 1개"}'
 ```
 
+Test with an Android phone receiving SMS directly:
+
+```bash
+CORE_URL=http://localhost:4000 \
+PROVIDER=phone \
+WEBHOOK_SECRET=dev-secret \
+ANTHROPIC_API_KEY=your_key \
+npm run dev:ingestion
+```
+
+Expose the local ingestion server:
+
+```bash
+ngrok http 3001
+```
+
+Configure an Android automation app such as Tasker or Automate to run on incoming SMS and send:
+
+```http
+POST https://your-ngrok-host/webhooks/sms
+x-seatdrop-secret: dev-secret
+content-type: application/json
+```
+
+```json
+{
+  "from": "<sms sender phone>",
+  "text": "<sms message body>",
+  "receivedAt": "<optional timestamp>"
+}
+```
+
 Run ten dirty-message parser samples:
 
 ```bash
@@ -59,7 +91,8 @@ npm run test:ingestion
 | `ANTHROPIC_API_KEY` | unset | Claude API key. If absent, dev fallback parser is used. |
 | `ANTHROPIC_MODEL` | `claude-sonnet-4-6` | Sonnet-class Claude model |
 | `SMS_INBOUND_NUMBER` | `+910000000000` | SMS number for QR deep links |
-| `PROVIDER` | `stub` | `stub`, `twilio`, `msg91`, or `gupshup` |
+| `PROVIDER` | `stub` | `stub`, `phone`, `twilio`, `msg91`, or `gupshup` |
+| `WEBHOOK_SECRET` | unset | Optional shared secret required by `x-seatdrop-secret` header or `?secret=` query |
 
 ## Integration Notes
 

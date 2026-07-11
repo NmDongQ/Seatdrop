@@ -50,6 +50,17 @@ export const stubAdapter: SmsProviderAdapter = {
   }
 };
 
+export const phoneAdapter: SmsProviderAdapter = {
+  parseInbound(rawProviderPayload) {
+    const raw = asRecord(rawProviderPayload);
+    return inbound(
+      readString(raw, ["from", "sender", "phone", "address", "number", "contact"]),
+      readString(raw, ["text", "body", "message", "sms"]),
+      readString(raw, ["receivedAt", "received_at", "timestamp", "time", "date"])
+    );
+  }
+};
+
 export const twilioAdapter: SmsProviderAdapter = {
   parseInbound(rawProviderPayload) {
     const raw = asRecord(rawProviderPayload);
@@ -85,6 +96,8 @@ export const gupshupAdapter: SmsProviderAdapter = {
 
 export function getAdapter(name: string): SmsProviderAdapter {
   switch (name) {
+    case "phone":
+      return phoneAdapter;
     case "twilio":
       return twilioAdapter;
     case "msg91":

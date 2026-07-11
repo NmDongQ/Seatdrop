@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import type { IncomingMessage } from "node:http";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { CoreClient } from "./core-client.js";
@@ -19,6 +20,18 @@ const parser = new OrderParser({
   promptPath
 });
 const adapter = getAdapter(config.provider);
+
+function readHeader(req: IncomingMessage, name: string): string | undefined {
+  const value = req.headers[name];
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function hasValidWebhookSecret(req: IncomingMessage, url: URL): boolean {
+  if (!config.webhookSecret) {
+    return true;
+  }
+  return readHeader(req, "x-seatdrop-secret") === config.webhookSecret || url.searchParams.get("secret") === config.webhookSecret;
+}
 
 async function handleWebhook(payload: unknown) {
   const inbound = adapter.parseInbound(payload);
@@ -55,6 +68,10 @@ const server = createServer(async (req, res) => {
     }
 
     if (req.method === "POST" && url.pathname === "/webhooks/sms") {
+      if (!hasValidWebhookSecret(req, url)) {
+        sendJson(res, 401, { error: "unauthorized" });
+        return;
+      }
       const result = await handleWebhook(await readJson(req));
       sendJson(res, 200, result);
       return;
