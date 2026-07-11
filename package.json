@@ -3,10 +3,15 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "workspaces": [
+    "apps/*"
+  ],
   "scripts": {
     "dev:ingestion": "tsx apps/ingestion/src/server.ts",
     "dev:core-stub": "tsx apps/ingestion/src/core-stub.ts",
-    "typecheck": "tsc --noEmit",
+    "dev:dashboard": "npm run dev --workspace @seatdrop/dashboard",
+    "build:dashboard": "npm run build --workspace @seatdrop/dashboard",
+    "typecheck": "tsc --noEmit && npm run typecheck --workspace @seatdrop/dashboard",
     "test:ingestion": "tsx apps/ingestion/src/sample-runner.ts"
   },
   "dependencies": {

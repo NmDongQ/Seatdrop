@@ -1,10 +1,13 @@
-export type OrderStatus =
-  | "pending"
-  | "accepted"
-  | "preparing"
-  | "ready"
-  | "completed"
-  | "rejected";
+export const ORDER_STATUSES = [
+  "pending",
+  "accepted",
+  "preparing",
+  "ready",
+  "completed",
+  "rejected",
+] as const;
+
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 export interface SeatInfo {
   raw: string;
@@ -50,3 +53,6 @@ export interface SseEvent {
   event: "order.created" | "order.updated";
   data: Order;
 }
+
+export type OrderEventName = SseEvent["event"];
+export type OrderStreamEvent = SseEvent;
