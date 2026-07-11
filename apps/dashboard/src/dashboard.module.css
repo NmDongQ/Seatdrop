@@ -975,6 +975,12 @@
   }
 }
 
+@media (min-width: 981px) {
+  .laneTabs {
+    display: none;
+  }
+}
+
 @media (min-width: 601px) and (max-width: 980px) {
   .board {
     grid-auto-columns: min(78vw, 430px);
