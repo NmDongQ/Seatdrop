@@ -120,6 +120,132 @@ After deployment, open:
 https://your-render-service.onrender.com/demo
 ```
 
+### 데모 테스트 실행 순서
+
+이 섹션은 `agent/hosted-demo-test` 브랜치 기준입니다. 실제 SMS 수신 없이 서버가 문자를 받았다고 가정하고 LLM 파싱, Core 저장, 가게 대시보드 표시까지 확인합니다.
+
+#### 1. 의존성 설치
+
+```bash
+cd "/Users/xxoenxx/Documents/Codex/2026-07-11/new-chat/Seatdrop"
+npm install
+```
+
+#### 2. 빠른 웹 데모만 보기
+
+Core와 Dashboard를 따로 띄우지 않고 `/demo` 페이지에서 바로 테스트합니다. 주문은 서버 메모리에만 저장되므로 서버를 재시작하면 사라집니다.
+
+```bash
+cd "/Users/xxoenxx/Documents/Codex/2026-07-11/new-chat/Seatdrop"
+
+export ANTHROPIC_API_KEY="<Claude API key>"
+export ANTHROPIC_MODEL="claude-sonnet-4-6"
+
+CORE_URL=memory \
+PROVIDER=phone \
+WEBHOOK_SECRET=dev-secret \
+npm start
+```
+
+브라우저에서 엽니다.
+
+```text
+http://localhost:3001/demo
+```
+
+입력값 예시:
+
+```text
+Sender phone: +821012345678
+SMS body: A구역 12열 34번 콜라 두개랑 물 하나
+Webhook secret: dev-secret
+```
+
+#### 3. 가게 대시보드까지 보는 전체 데모
+
+터미널을 3개 열어 각각 실행합니다.
+
+터미널 1: Task 2 Core 서버
+
+```bash
+cd "/Users/xxoenxx/Documents/Codex/2026-07-11/new-chat/Seatdrop"
+npm run dev:core
+```
+
+터미널 2: Task 1 Ingestion 서버
+
+```bash
+cd "/Users/xxoenxx/Documents/Codex/2026-07-11/new-chat/Seatdrop"
+
+export ANTHROPIC_API_KEY="<Claude API key>"
+export ANTHROPIC_MODEL="claude-sonnet-4-6"
+
+CORE_URL=http://localhost:4000 \
+PROVIDER=phone \
+WEBHOOK_SECRET=dev-secret \
+npm start
+```
+
+터미널 3: Vendor Dashboard
+
+```bash
+cd "/Users/xxoenxx/Documents/Codex/2026-07-11/new-chat/Seatdrop"
+
+VITE_CORE_URL=http://localhost:4000 \
+VITE_STORE_ID=vendor_a \
+VITE_USE_MOCKS=false \
+npm run dev:dashboard
+```
+
+브라우저에서 가게 화면을 엽니다.
+
+```text
+http://localhost:3003
+```
+
+화면 상단에 `CORE LIVE`와 `실시간 연결됨`이 보여야 합니다.
+
+#### 4. 서버가 SMS를 받았다고 가정하고 주문 넣기
+
+새 터미널에서 실행합니다.
+
+```bash
+curl -X POST http://localhost:3001/webhooks/sms \
+  -H 'content-type: application/json' \
+  -H 'x-seatdrop-secret: dev-secret' \
+  -d '{"from":"+821012345678","text":"A구역 12열 34번 콜라 두개랑 물 하나"}'
+```
+
+성공하면 `http://localhost:3003`의 `신규 주문` 칸에 새 주문이 실시간으로 표시됩니다. `vendor_a` 대시보드에서 보려면 같은 가게 메뉴끼리 주문해야 합니다. 예를 들어 `콜라`와 `물`은 `vendor_a` 주문이고, `사모사`는 다른 가게 주문입니다.
+
+#### 5. Render에 호스팅해서 보기
+
+Render에서 새 Web Service를 만들고 GitHub repo `NmDongQ/Seatdrop`를 연결합니다.
+
+```text
+Branch: agent/hosted-demo-test
+Build Command: npm install
+Start Command: npm start
+```
+
+Environment Variables:
+
+```text
+CORE_URL=memory
+PROVIDER=phone
+ANTHROPIC_MODEL=claude-sonnet-4-6
+WEBHOOK_SECRET=dev-secret
+ANTHROPIC_API_KEY=<Claude API key>
+```
+
+배포가 끝나면 아래 주소로 접속합니다.
+
+```text
+https://<render-service-name>.onrender.com/demo
+```
+
+Render의 `CORE_URL=memory` 모드는 발표용 빠른 데모입니다. 실제 가게 대시보드와 장기 저장까지 보려면 Task 2 Core도 별도 서비스로 배포하고 `CORE_URL`을 그 Core 주소로 바꿔야 합니다.
+
 ## Task 3 Dashboard
 
 ```bash
