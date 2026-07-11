@@ -8,10 +8,12 @@ Stadium SMS ordering system split into three independently developed tasks.
 packages/shared/        Shared TypeScript contract for all tasks
 apps/ingestion/         Task 1: QR landing, SMS webhook, Claude parsing, Core POST
 apps/core/              Task 2: Core server, storage, SSE (to be merged)
-apps/dashboard/         Task 3: Vendor dashboard (to be merged)
+apps/dashboard/         Task 3: Vendor dashboard
 ```
 
 Task 1 is implemented in `apps/ingestion` and only depends on the shared contract plus the Core REST API. Until Task 2 lands, run the local Core stub.
+
+Task 3 is implemented in `apps/dashboard` as a responsive React/Vite operations board. It uses protocol-compatible mock orders until Task 2 Core is available.
 
 ## Task 1 Quick Start
 
@@ -48,6 +50,34 @@ Run ten dirty-message parser samples:
 
 ```bash
 npm run test:ingestion
+```
+
+## Task 3 Dashboard
+
+```bash
+npm install
+cp apps/dashboard/.env.example apps/dashboard/.env.local
+npm run dev:dashboard
+```
+
+Open `http://localhost:3003`. Mock mode loads current orders, emits alternating `order.created` and `order.updated` events every nine seconds, supports the full status flow, and exercises visual/audio alerts. Click **소리 알림 시작** once to unlock browser audio.
+
+Connect Task 2 Core with:
+
+```dotenv
+VITE_CORE_URL=https://core.example.com
+VITE_STORE_ID=vendor_a
+VITE_USE_MOCKS=false
+```
+
+All dashboard I/O is isolated in `apps/dashboard/src/api.ts`: initial `GET /api/orders`, `EventSource` SSE with reconnect/reconciliation, and `PATCH /api/orders/:id/status`. A cross-origin Core must allow the dashboard origin for REST, PATCH preflight, and SSE.
+
+Validate both tasks with:
+
+```bash
+npm run typecheck
+npm run test:ingestion
+npm run build:dashboard
 ```
 
 ## Environment

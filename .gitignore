@@ -1,6 +1,10 @@
 node_modules/
 dist/
+.next/
 .env
+.env.*
+!.env.example
 .DS_Store
 failed-orders.jsonl
 *.log
+*.tsbuildinfo
