@@ -57,7 +57,7 @@ npm run test:ingestion
 | `PORT` | `3001` | Task 1 server port |
 | `CORE_URL` | `http://localhost:4000` | Task 2 base URL |
 | `ANTHROPIC_API_KEY` | unset | Claude API key. If absent, dev fallback parser is used. |
-| `ANTHROPIC_MODEL` | `claude-sonnet-4-20250514` | Sonnet-class Claude model |
+| `ANTHROPIC_MODEL` | `claude-sonnet-4-6` | Sonnet-class Claude model |
 | `SMS_INBOUND_NUMBER` | `+910000000000` | SMS number for QR deep links |
 | `PROVIDER` | `stub` | `stub`, `twilio`, `msg91`, or `gupshup` |
 
