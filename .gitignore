@@ -8,3 +8,8 @@ dist/
 failed-orders.jsonl
 *.log
 *.tsbuildinfo
+data/
+coverage/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal

@@ -16,6 +16,8 @@ export interface SeatInfo {
   seat_no: string | null;
 }
 
+export type Seat = SeatInfo;
+
 export interface OrderItem {
   name: string;
   quantity: number;
@@ -32,6 +34,8 @@ export interface ParsedOrderPayload {
   clarification_reason: string | null;
   raw_message: string;
 }
+
+export type CreateOrderInput = ParsedOrderPayload;
 
 export interface Order extends ParsedOrderPayload {
   order_id: string;
@@ -56,3 +60,10 @@ export interface SseEvent {
 
 export type OrderEventName = SseEvent["event"];
 export type OrderStreamEvent = SseEvent;
+export type OrderEvent = SseEvent;
+
+export interface ApiError {
+  error: string;
+  message: string;
+  details?: unknown;
+}

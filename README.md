@@ -72,11 +72,44 @@ VITE_USE_MOCKS=false
 
 All dashboard I/O is isolated in `apps/dashboard/src/api.ts`: initial `GET /api/orders`, `EventSource` SSE with reconnect/reconciliation, and `PATCH /api/orders/:id/status`. A cross-origin Core must allow the dashboard origin for REST, PATCH preflight, and SSE.
 
+## Task 2 Core Server
+
+Task 2 is implemented in `apps/core` with Fastify, SQLite, strict status transitions, menu-based store routing, and store-filtered SSE. The shared protocol remains in `packages/shared/types.ts`.
+
+```bash
+npm install
+cp .env.example .env
+npm run dev:core
+```
+
+The default Core URL is `http://localhost:4000`.
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/health` | Health check |
+| `GET` | `/api/menu` | Canonical menu catalog |
+| `POST` | `/api/orders` | Create and route an order |
+| `GET` | `/api/orders?store_id=&status=` | Filter current orders |
+| `PATCH` | `/api/orders/:id/status` | Validate and apply a status transition |
+| `GET` | `/api/stream?store_id=` | Store-filtered SSE stream |
+| `POST` | `/api/orders/seed` | Development order injection |
+
+SSE uses named events plus the shared JSON envelope:
+
+```text
+id: 1
+event: order.created
+data: {"event":"order.created","data":{...Order}}
+```
+
+Unknown menu items and cross-store orders are rejected rather than silently routed. `Last-Event-ID` replays retained events for the requested store after reconnect.
+
 Validate both tasks with:
 
 ```bash
 npm run typecheck
 npm run test:ingestion
+npm run test:core
 npm run build:dashboard
 ```
 
@@ -90,6 +123,10 @@ npm run build:dashboard
 | `ANTHROPIC_MODEL` | `claude-sonnet-4-20250514` | Sonnet-class Claude model |
 | `SMS_INBOUND_NUMBER` | `+910000000000` | SMS number for QR deep links |
 | `PROVIDER` | `stub` | `stub`, `twilio`, `msg91`, or `gupshup` |
+| `DATABASE_URL` | `sqlite:./data/seatdrop.sqlite` | Task 2 SQLite location |
+| `ALLOW_SEED` | development `true` | Enable Task 2 seed endpoint |
+| `CORS_ORIGINS` | `*` | Comma-separated dashboard origins |
+| `SSE_KEEP_ALIVE_MS` | `15000` | SSE keep-alive interval |
 
 ## Integration Notes
 
