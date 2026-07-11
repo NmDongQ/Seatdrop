@@ -17,3 +17,21 @@ services:
       name: seatdrop-data
       mountPath: /var/data
       sizeGB: 1
+
+  - type: web
+    name: seatdrop-ingestion-demo
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: CORE_URL
+        value: memory
+      - key: PROVIDER
+        value: phone
+      - key: ANTHROPIC_MODEL
+        value: claude-sonnet-4-6
+      - key: WEBHOOK_SECRET
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
