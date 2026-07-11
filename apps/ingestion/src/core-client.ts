@@ -1,4 +1,5 @@
 import { appendFile, readFile, rename, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import type { MenuItem, Order, ParsedOrderPayload } from "../../../packages/shared/types.js";
 
 const DEFAULT_MENU: MenuItem[] = [
@@ -28,13 +29,27 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+function resolveStoreId(order: ParsedOrderPayload): string {
+  const first = order.items[0];
+  return DEFAULT_MENU.find((item) => item.name === first?.name)?.store_id ?? "unassigned";
+}
+
 export class CoreClient {
+  private readonly memoryOrders: Order[] = [];
+
   constructor(
     private readonly coreUrl: string,
     private readonly queueFile: string
   ) {}
 
+  private get usesMemoryCore(): boolean {
+    return this.coreUrl === "memory";
+  }
+
   async fetchMenu(): Promise<MenuItem[]> {
+    if (this.usesMemoryCore) {
+      return DEFAULT_MENU;
+    }
     try {
       return await requestJson<MenuItem[]>(`${this.coreUrl}/api/menu`);
     } catch (error) {
@@ -44,6 +59,19 @@ export class CoreClient {
   }
 
   async postOrder(order: ParsedOrderPayload): Promise<Order | null> {
+    if (this.usesMemoryCore) {
+      const now = new Date().toISOString();
+      const savedOrder: Order = {
+        ...order,
+        order_id: randomUUID(),
+        store_id: resolveStoreId(order),
+        status: "pending",
+        created_at: now,
+        updated_at: now
+      };
+      this.memoryOrders.push(savedOrder);
+      return savedOrder;
+    }
     for (let attempt = 0; attempt < 3; attempt += 1) {
       try {
         return await requestJson<Order>(`${this.coreUrl}/api/orders`, {
@@ -62,11 +90,21 @@ export class CoreClient {
     return null;
   }
 
+  async listOrders(): Promise<Order[]> {
+    if (this.usesMemoryCore) {
+      return this.memoryOrders;
+    }
+    return requestJson<Order[]>(`${this.coreUrl}/api/orders`);
+  }
+
   async enqueue(order: ParsedOrderPayload): Promise<void> {
     await appendFile(this.queueFile, `${JSON.stringify(order)}\n`, "utf8");
   }
 
   async flushQueue(): Promise<number> {
+    if (this.usesMemoryCore) {
+      return 0;
+    }
     let raw = "";
     try {
       raw = await readFile(this.queueFile, "utf8");

@@ -82,6 +82,42 @@ Run ten dirty-message parser samples:
 npm run test:ingestion
 ```
 
+## Hosted Demo
+
+For a hosted demo without Task 2, run the ingestion server with the in-memory Core replacement:
+
+```bash
+CORE_URL=memory \
+PROVIDER=phone \
+WEBHOOK_SECRET=dev-secret \
+ANTHROPIC_API_KEY=your_key \
+npm start
+```
+
+Open:
+
+```text
+http://localhost:3001/demo
+```
+
+The demo page submits simulated SMS JSON to `POST /webhooks/sms` and lists saved orders from `GET /api/orders`.
+
+Render deployment is preconfigured in `render.yaml`. Create a Render Web Service from this repo and set these environment variables:
+
+```text
+CORE_URL=memory
+PROVIDER=phone
+ANTHROPIC_MODEL=claude-sonnet-4-6
+WEBHOOK_SECRET=<demo secret>
+ANTHROPIC_API_KEY=<Claude API key>
+```
+
+After deployment, open:
+
+```text
+https://your-render-service.onrender.com/demo
+```
+
 ## Environment
 
 | Variable | Default | Purpose |

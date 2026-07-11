@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "start": "tsx apps/ingestion/src/server.ts",
     "dev:ingestion": "tsx apps/ingestion/src/server.ts",
     "dev:core-stub": "tsx apps/ingestion/src/core-stub.ts",
     "typecheck": "tsc --noEmit",
@@ -11,11 +12,11 @@
     "test:validation": "tsx apps/ingestion/src/order-validation.test.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.56.0"
+    "@anthropic-ai/sdk": "^0.56.0",
+    "tsx": "^4.20.3"
   },
   "devDependencies": {
     "@types/node": "^22.13.14",
-    "tsx": "^4.20.3",
     "typescript": "^5.8.3"
   }
 }

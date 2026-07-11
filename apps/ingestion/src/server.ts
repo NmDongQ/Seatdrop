@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { CoreClient } from "./core-client.js";
 import { getConfig } from "./config.js";
+import { renderDemoPage } from "./demo-page.js";
 import { readJson, sendJson, sendText } from "./http-utils.js";
 import { OrderParser } from "./llm-parser.js";
 import { getAdapter } from "./providers.js";
@@ -53,6 +54,11 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/demo")) {
+      sendText(res, 200, renderDemoPage(), "text/html; charset=utf-8");
+      return;
+    }
+
     if (req.method === "GET" && url.pathname === "/qr") {
       sendText(
         res,
@@ -74,6 +80,11 @@ const server = createServer(async (req, res) => {
       }
       const result = await handleWebhook(await readJson(req));
       sendJson(res, 200, result);
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/orders") {
+      sendJson(res, 200, await core.listOrders());
       return;
     }
 
