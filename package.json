@@ -8,6 +8,7 @@
     "packages/*"
   ],
   "scripts": {
+    "start": "tsx apps/ingestion/src/server.ts",
     "dev:ingestion": "tsx apps/ingestion/src/server.ts",
     "dev:core-stub": "tsx apps/ingestion/src/core-stub.ts",
     "dev:dashboard": "npm run dev --workspace @seatdrop/dashboard",
@@ -16,16 +17,17 @@
     "build:dashboard": "npm run build --workspace @seatdrop/dashboard",
     "typecheck": "tsc --noEmit && npm run typecheck --workspace @seatdrop/dashboard",
     "test:ingestion": "tsx apps/ingestion/src/sample-runner.ts",
-    "test:core": "tsx --test apps/core/test/**/*.test.ts"
+    "test:core": "tsx --test apps/core/test/**/*.test.ts",
+    "test:validation": "tsx apps/ingestion/src/order-validation.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.56.0",
     "@fastify/cors": "^11.1.0",
-    "fastify": "^5.6.2"
+    "fastify": "^5.6.2",
+    "tsx": "^4.20.6"
   },
   "devDependencies": {
     "@types/node": "^24.10.1",
-    "tsx": "^4.20.6",
     "typescript": "^5.9.3"
   }
 }

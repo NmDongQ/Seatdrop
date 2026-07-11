@@ -27,6 +27,12 @@ function queryString(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
 }
 
+function corsOriginForStream(config: AppConfig, origin: unknown): string | undefined {
+  if (config.corsOrigins === true) return "*";
+  if (typeof origin !== "string") return undefined;
+  return config.corsOrigins.includes(origin) ? origin : undefined;
+}
+
 export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyInstance> {
   const config = options.config ?? loadConfig();
   const repository = options.repository ?? new SqliteOrderRepository(config.databaseUrl);
@@ -119,11 +125,13 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     }
 
     reply.hijack();
+    const streamCorsOrigin = corsOriginForStream(config, request.headers.origin);
     reply.raw.writeHead(200, {
       "Content-Type": "text/event-stream; charset=utf-8",
       "Cache-Control": "no-cache, no-transform",
       Connection: "keep-alive",
       "X-Accel-Buffering": "no",
+      ...(streamCorsOrigin ? { "Access-Control-Allow-Origin": streamCorsOrigin, Vary: "Origin" } : {}),
     });
     reply.raw.write("retry: 3000\n\n");
     const lastEventId = request.headers["last-event-id"];

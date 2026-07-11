@@ -46,10 +46,78 @@ curl -X POST http://localhost:3001/webhooks/sms \
   -d '{"from":"+919876543210","text":"A구역 12열 34번 콜라 두개랑 사모사 1개"}'
 ```
 
+Test with an Android phone receiving SMS directly:
+
+```bash
+CORE_URL=http://localhost:4000 \
+PROVIDER=phone \
+WEBHOOK_SECRET=dev-secret \
+ANTHROPIC_API_KEY=your_key \
+npm run dev:ingestion
+```
+
+Expose the local ingestion server:
+
+```bash
+ngrok http 3001
+```
+
+Configure an Android automation app such as Tasker or Automate to run on incoming SMS and send:
+
+```http
+POST https://your-ngrok-host/webhooks/sms
+x-seatdrop-secret: dev-secret
+content-type: application/json
+```
+
+```json
+{
+  "from": "<sms sender phone>",
+  "text": "<sms message body>",
+  "receivedAt": "<optional timestamp>"
+}
+```
+
 Run ten dirty-message parser samples:
 
 ```bash
 npm run test:ingestion
+```
+
+## Hosted Demo
+
+For a hosted demo without a phone or SMS provider, run the ingestion server with the in-memory Core replacement:
+
+```bash
+CORE_URL=memory \
+PROVIDER=phone \
+WEBHOOK_SECRET=dev-secret \
+ANTHROPIC_API_KEY=your_key \
+npm start
+```
+
+Open:
+
+```text
+http://localhost:3001/demo
+```
+
+The demo page submits simulated SMS JSON to `POST /webhooks/sms` and lists saved orders from `GET /api/orders`.
+
+Render deployment is preconfigured in `render.yaml` as `seatdrop-ingestion-demo`. Create a Render Web Service from this repo and set these environment variables:
+
+```text
+CORE_URL=memory
+PROVIDER=phone
+ANTHROPIC_MODEL=claude-sonnet-4-6
+WEBHOOK_SECRET=<demo secret>
+ANTHROPIC_API_KEY=<Claude API key>
+```
+
+After deployment, open:
+
+```text
+https://your-render-service.onrender.com/demo
 ```
 
 ## Task 3 Dashboard
@@ -120,9 +188,10 @@ npm run build:dashboard
 | `PORT` | `3001` | Task 1 server port |
 | `CORE_URL` | `http://localhost:4000` | Task 2 base URL |
 | `ANTHROPIC_API_KEY` | unset | Claude API key. If absent, dev fallback parser is used. |
-| `ANTHROPIC_MODEL` | `claude-sonnet-4-20250514` | Sonnet-class Claude model |
+| `ANTHROPIC_MODEL` | `claude-sonnet-4-6` | Sonnet-class Claude model |
 | `SMS_INBOUND_NUMBER` | `+910000000000` | SMS number for QR deep links |
-| `PROVIDER` | `stub` | `stub`, `twilio`, `msg91`, or `gupshup` |
+| `PROVIDER` | `stub` | `stub`, `phone`, `twilio`, `msg91`, or `gupshup` |
+| `WEBHOOK_SECRET` | unset | Optional shared secret required by `x-seatdrop-secret` header or `?secret=` query |
 | `DATABASE_URL` | `sqlite:./data/seatdrop.sqlite` | Task 2 SQLite location |
 | `ALLOW_SEED` | development `true` | Enable Task 2 seed endpoint |
 | `CORS_ORIGINS` | `*` | Comma-separated dashboard origins |

@@ -1,8 +1,10 @@
 import { createServer } from "node:http";
+import type { IncomingMessage } from "node:http";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { CoreClient } from "./core-client.js";
 import { getConfig } from "./config.js";
+import { renderDemoPage } from "./demo-page.js";
 import { readJson, sendJson, sendText } from "./http-utils.js";
 import { OrderParser } from "./llm-parser.js";
 import { getAdapter } from "./providers.js";
@@ -19,6 +21,18 @@ const parser = new OrderParser({
   promptPath
 });
 const adapter = getAdapter(config.provider);
+
+function readHeader(req: IncomingMessage, name: string): string | undefined {
+  const value = req.headers[name];
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function hasValidWebhookSecret(req: IncomingMessage, url: URL): boolean {
+  if (!config.webhookSecret) {
+    return true;
+  }
+  return readHeader(req, "x-seatdrop-secret") === config.webhookSecret || url.searchParams.get("secret") === config.webhookSecret;
+}
 
 async function handleWebhook(payload: unknown) {
   const inbound = adapter.parseInbound(payload);
@@ -40,6 +54,11 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/demo")) {
+      sendText(res, 200, renderDemoPage(), "text/html; charset=utf-8");
+      return;
+    }
+
     if (req.method === "GET" && url.pathname === "/qr") {
       sendText(
         res,
@@ -55,8 +74,17 @@ const server = createServer(async (req, res) => {
     }
 
     if (req.method === "POST" && url.pathname === "/webhooks/sms") {
+      if (!hasValidWebhookSecret(req, url)) {
+        sendJson(res, 401, { error: "unauthorized" });
+        return;
+      }
       const result = await handleWebhook(await readJson(req));
       sendJson(res, 200, result);
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/orders") {
+      sendJson(res, 200, await core.listOrders());
       return;
     }
 

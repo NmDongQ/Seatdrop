@@ -1,4 +1,4 @@
-import type { ParsedOrderPayload } from "../../../packages/shared/types.js";
+import type { MenuItem, ParsedOrderPayload } from "../../../packages/shared/types.js";
 
 function isStringOrNull(value: unknown): value is string | null {
   return value === null || typeof value === "string";
@@ -12,7 +12,7 @@ function clampConfidence(value: unknown): number {
   return Math.max(0, Math.min(1, parsed));
 }
 
-export function validateParsedOrder(value: unknown): ParsedOrderPayload {
+export function validateParsedOrder(value: unknown, menu: MenuItem[]): ParsedOrderPayload {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error("Parsed order must be an object");
   }
@@ -50,6 +50,17 @@ export function validateParsedOrder(value: unknown): ParsedOrderPayload {
     };
   });
 
+  const menuByName = new Map(menu.map((item) => [item.name.trim().toLocaleLowerCase(), item.name]));
+  const unknownItemNames: string[] = [];
+  const catalogItems = items.flatMap((item) => {
+    const canonicalName = menuByName.get(item.name.trim().toLocaleLowerCase());
+    if (!canonicalName) {
+      unknownItemNames.push(item.name);
+      return [];
+    }
+    return [{ ...item, name: canonicalName }];
+  });
+
   if (typeof order.customer_phone !== "string" || !order.customer_phone.trim()) {
     throw new Error("Parsed order missing customer_phone");
   }
@@ -69,6 +80,12 @@ export function validateParsedOrder(value: unknown): ParsedOrderPayload {
     throw new Error("raw_message must be string");
   }
 
+  const hasUnknownItems = unknownItemNames.length > 0;
+  const catalogReason = hasUnknownItems
+    ? `Items not found in menu catalog: ${[...new Set(unknownItemNames)].join(", ")}.`
+    : null;
+  const existingReason = order.clarification_reason;
+
   return {
     customer_phone: order.customer_phone,
     seat: {
@@ -77,10 +94,12 @@ export function validateParsedOrder(value: unknown): ParsedOrderPayload {
       row: seat.row,
       seat_no: seat.seat_no
     },
-    items,
-    parse_confidence: clampConfidence(order.parse_confidence),
-    needs_clarification: order.needs_clarification,
-    clarification_reason: order.clarification_reason,
+    items: catalogItems,
+    parse_confidence: hasUnknownItems
+      ? Math.min(clampConfidence(order.parse_confidence), 0.5)
+      : clampConfidence(order.parse_confidence),
+    needs_clarification: order.needs_clarification || hasUnknownItems,
+    clarification_reason: [existingReason, catalogReason].filter(Boolean).join(" ") || null,
     raw_message: order.raw_message
   };
 }
