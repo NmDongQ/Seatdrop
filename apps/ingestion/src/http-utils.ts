@@ -9,6 +9,9 @@ export async function readJson(req: IncomingMessage): Promise<unknown> {
   if (!raw.trim()) {
     return {};
   }
+  if (req.headers["content-type"]?.includes("application/x-www-form-urlencoded")) {
+    return Object.fromEntries(new URLSearchParams(raw));
+  }
   return JSON.parse(raw);
 }
 
