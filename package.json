@@ -16,7 +16,8 @@
     "build:dashboard": "npm run build --workspace @seatdrop/dashboard",
     "typecheck": "tsc --noEmit && npm run typecheck --workspace @seatdrop/dashboard",
     "test:ingestion": "tsx apps/ingestion/src/sample-runner.ts",
-    "test:core": "tsx --test apps/core/test/**/*.test.ts"
+    "test:core": "tsx --test apps/core/test/**/*.test.ts",
+    "test:validation": "tsx apps/ingestion/src/order-validation.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.56.0",

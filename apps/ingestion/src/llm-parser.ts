@@ -67,7 +67,7 @@ export class OrderParser {
           ]
         });
         const parsed = extractJsonObject(textFromAnthropicContent(response.content));
-        return validateParsedOrder(parsed);
+        return validateParsedOrder(parsed, input.menu);
       } catch (error) {
         lastError = error as Error;
       }
