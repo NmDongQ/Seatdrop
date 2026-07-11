@@ -1,0 +1,5 @@
+{
+  "name": "@seatdrop/ingestion",
+  "private": true,
+  "type": "module"
+}

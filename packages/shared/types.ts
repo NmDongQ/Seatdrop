@@ -1,0 +1,52 @@
+export type OrderStatus =
+  | "pending"
+  | "accepted"
+  | "preparing"
+  | "ready"
+  | "completed"
+  | "rejected";
+
+export interface SeatInfo {
+  raw: string;
+  section: string | null;
+  row: string | null;
+  seat_no: string | null;
+}
+
+export interface OrderItem {
+  name: string;
+  quantity: number;
+  options: string | null;
+  raw: string;
+}
+
+export interface ParsedOrderPayload {
+  customer_phone: string;
+  seat: SeatInfo;
+  items: OrderItem[];
+  parse_confidence: number;
+  needs_clarification: boolean;
+  clarification_reason: string | null;
+  raw_message: string;
+}
+
+export interface Order extends ParsedOrderPayload {
+  order_id: string;
+  store_id: string;
+  status: OrderStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MenuItem {
+  id: string;
+  name: string;
+  price: number;
+  store_id: string;
+  aliases: string[];
+}
+
+export interface SseEvent {
+  event: "order.created" | "order.updated";
+  data: Order;
+}
