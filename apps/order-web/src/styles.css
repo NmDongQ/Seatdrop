@@ -485,26 +485,25 @@ input:focus-visible {
   font-size: 1rem;
 }
 
-.seat-inputs {
+.delivery-inputs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 9px;
+  gap: 15px;
 }
 
-.seat-inputs label,
+.block-field,
 .phone-field {
   display: grid;
   gap: 6px;
 }
 
-.seat-inputs label > span,
+.block-field > span,
 .phone-field > span {
   color: var(--muted);
   font-size: 0.7rem;
   font-weight: 800;
 }
 
-.seat-inputs input,
+.block-field input,
 .phone-field input {
   width: 100%;
   height: 48px;
@@ -515,6 +514,74 @@ input:focus-visible {
   background: #ffffff;
   color: var(--ink);
   font-size: 0.94rem;
+}
+
+.block-field input[readonly] {
+  border-color: #d2d9d0;
+  background: #eef2ed;
+  color: var(--forest-dark);
+  cursor: default;
+}
+
+.zone-fieldset {
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
+.zone-fieldset legend {
+  margin-bottom: 7px;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.zone-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.zone-options button {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 76px;
+  align-content: center;
+  gap: 3px;
+  border: 1px solid #c8d0c7;
+  border-radius: 8px;
+  padding: 10px 8px;
+  background: #ffffff;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.zone-options button.selected {
+  border: 2px solid var(--forest);
+  padding: 9px 7px;
+  background: #edf7f0;
+}
+
+.zone-options button > span {
+  overflow-wrap: anywhere;
+  font-size: 0.82rem;
+  font-weight: 850;
+}
+
+.zone-options small {
+  color: var(--muted);
+  font-size: 0.64rem;
+  line-height: 1.2;
+}
+
+.zone-options svg {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  color: var(--forest);
 }
 
 .phone-field {
@@ -846,6 +913,27 @@ input:focus-visible {
   font-size: 0.74rem;
 }
 
+.poster-warning {
+  display: flex;
+  width: min(100%, 560px);
+  align-items: flex-start;
+  gap: 9px;
+  margin: 14px auto 0;
+  border: 1px solid #d79b2e;
+  border-radius: 7px;
+  padding: 12px 14px;
+  background: #fff7df;
+  color: #67420a;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.poster-warning svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
 .poster-actions {
   display: flex;
   width: min(100%, 560px);
@@ -938,7 +1026,8 @@ input:focus-visible {
     box-shadow: none;
   }
 
-  .poster-actions {
+  .poster-actions,
+  .poster-warning {
     display: none;
   }
 }

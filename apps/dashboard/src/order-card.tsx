@@ -57,6 +57,11 @@ function elapsed(createdAt: string, now: number) {
 
 function seatLabel(order: Order): string {
   const { section, row, seat_no: seatNo } = order.seat
+  const blockZone = !seatNo && (row === 'front' || row === 'middle' || row === 'rear')
+  if (section && blockZone) {
+    const zoneLabel = row === 'front' ? '앞쪽' : row === 'middle' ? '중간' : '뒤쪽'
+    return `${section} 블록 · ${zoneLabel}`
+  }
   if (section || row || seatNo) {
     return [
       section ? `${section}구역` : '구역 미상',
@@ -85,7 +90,13 @@ export default function OrderCard({
   const confirmButtonRef = useRef<HTMLButtonElement>(null)
   const age = elapsed(order.created_at, now)
   const confidence = Math.round(Math.max(0, Math.min(1, order.parse_confidence)) * 100)
-  const missingSeat = !order.seat.section || !order.seat.row || !order.seat.seat_no
+  const blockDelivery =
+    Boolean(order.seat.section) &&
+    !order.seat.seat_no &&
+    (order.seat.row === 'front' || order.seat.row === 'middle' || order.seat.row === 'rear')
+  const missingSeat = blockDelivery
+    ? false
+    : !order.seat.section || !order.seat.row || !order.seat.seat_no
   const lowConfidence = order.parse_confidence < LOW_CONFIDENCE_THRESHOLD
   const needsReview = order.needs_clarification || lowConfidence || missingSeat
   const nextAction = NEXT_ACTION[order.status]
@@ -131,7 +142,7 @@ export default function OrderCard({
       </div>
 
       <h3 className={styles.seat}>{seatLabel(order)}</h3>
-      <p className={styles.seatRaw}>입력 좌석: {order.seat.raw || '없음'}</p>
+      <p className={styles.seatRaw}>입력 위치: {order.seat.raw || '없음'}</p>
 
       {needsReview ? (
         <section className={styles.reviewWarning} aria-label="확인 필요한 주문">
@@ -141,7 +152,7 @@ export default function OrderCard({
           </div>
           <p>
             {order.clarification_reason ||
-              (missingSeat ? '좌석의 구역·열·번호가 모두 확인되지 않았습니다.' : '주문 내용을 한 번 더 확인해 주세요.')}
+              (missingSeat ? '배송 위치 정보가 모두 확인되지 않았습니다.' : '주문 내용을 한 번 더 확인해 주세요.')}
           </p>
         </section>
       ) : null}

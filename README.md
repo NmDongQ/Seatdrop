@@ -22,8 +22,8 @@ Task 3 is implemented in `apps/dashboard` as a responsive React/Vite operations 
 
 구현 범위:
 
-- 좌석별 QR 포스터 생성 및 인쇄
-- QR의 `section`, `row`, `seat` 값으로 배송 좌석 자동입력
+- 좌석 블록별 공용 QR 포스터 생성 및 인쇄
+- QR의 `block` 값으로 블록 자동입력, 고객이 블록 안의 앞쪽/중간/뒤쪽 선택
 - 매장별 메뉴, 장바구니, 인도 휴대폰 번호 확인, 데모 결제 선택
 - 앱 셸/메뉴/주문 초안 캐시와 오프라인 재접속
 - 네트워크 재시도 시 중복 주문을 막는 `Idempotency-Key`
@@ -64,16 +64,16 @@ VITE_USE_MOCKS=false \
 npm run dev:dashboard
 ```
 
-좌석별 QR 포스터:
+블록별 공용 QR 포스터:
 
 ```text
-http://localhost:3004/?poster=1&section=A&row=12&seat=34
+http://localhost:3004/?poster=1&block=A
 ```
 
 고객 주문 화면을 직접 열어 테스트:
 
 ```text
-http://localhost:3004/?section=A&row=12&seat=34
+http://localhost:3004/?block=A
 ```
 
 매장 화면:
@@ -84,14 +84,26 @@ http://localhost:3003
 
 QR 주문을 완료하면 해당 메뉴의 `store_id` 대시보드에 즉시 표시됩니다. 한 주문에는 현재 한 매장의 메뉴만 담을 수 있습니다.
 
+한 경기장 전체에 QR 하나를 쓰면 고객이 블록을 잘못 입력할 가능성이 크고, 좌석마다 QR을 만들면 출력과 교체 관리가 과도합니다. 따라서 **좌석 블록마다 QR 하나**를 만들고 해당 블록 안에는 같은 QR을 반복 부착하는 방식을 권장합니다. 고객은 스캔 후 앞쪽/중간/뒤쪽만 선택하며, 매장 대시보드에는 `A 블록 · 앞쪽`처럼 표시됩니다.
+
 ### 실제 휴대폰으로 QR 스캔
 
-Mac과 휴대폰을 같은 Wi-Fi에 연결하고 `localhost` 대신 Mac의 LAN IP를 사용합니다. 예를 들어 Mac IP가 `192.168.0.20`이면:
+`localhost`는 QR을 스캔한 기기 자신을 뜻합니다. 따라서 Mac에서 만든 `http://localhost:3004` QR을 iPhone으로 스캔하면 iPhone 내부의 3004번 포트를 찾다가 `This site can't be reached`가 표시됩니다.
+
+Mac과 휴대폰을 같은 Wi-Fi에 연결하고 `localhost` 대신 Mac의 LAN IP를 사용합니다. 먼저 Mac의 IP를 확인합니다.
+
+```bash
+ipconfig getifaddr en0
+```
+
+예를 들어 출력이 `192.168.0.20`이면 터미널 1에서 Core를 실행합니다.
 
 ```bash
 CORS_ORIGINS=http://192.168.0.20:3004,http://localhost:3003 \
 npm run dev:core
 ```
+
+터미널 2에서 QR 주문 화면을 실행합니다.
 
 ```bash
 VITE_CORE_URL=http://192.168.0.20:4000 \
@@ -99,11 +111,22 @@ VITE_PUBLIC_ORDER_URL=http://192.168.0.20:3004 \
 npm run dev:order-web
 ```
 
-Mac 브라우저에서 아래 포스터를 열고 휴대폰 카메라로 스캔합니다.
+터미널 3에서 매장 대시보드를 실행합니다.
+
+```bash
+VITE_CORE_URL=http://localhost:4000 \
+VITE_STORE_ID=vendor_a \
+VITE_USE_MOCKS=false \
+npm run dev:dashboard
+```
+
+Mac 브라우저에서 아래 포스터를 열고 iPhone 카메라로 스캔합니다. `A`만 실제 블록명으로 바꾸면 되며, 같은 블록에 붙이는 포스터는 모두 같은 QR을 사용합니다.
 
 ```text
-http://192.168.0.20:3004/?poster=1&section=A&row=12&seat=34
+http://192.168.0.20:3004/?poster=1&block=A
 ```
+
+Mac의 방화벽이 연결 허용을 물으면 Node.js를 허용해야 합니다. 휴대폰에서 계속 열리지 않으면 두 기기가 같은 Wi-Fi인지, 게스트 Wi-Fi의 기기 간 통신 차단 기능이 켜져 있지 않은지 확인합니다.
 
 ### 검증과 부하 테스트
 
@@ -127,7 +150,7 @@ npm run test:load
 ### 주문 흐름
 
 ```text
-좌석 QR → Order PWA → Core POST /api/orders → SQLite/PostgreSQL
+블록 QR → 위치 선택 → Order PWA → Core POST /api/orders → SQLite/PostgreSQL
                               └────────────→ SSE → Vendor Dashboard
 
 SMS fallback → Ingestion → deterministic parser/LLM fallback → Core

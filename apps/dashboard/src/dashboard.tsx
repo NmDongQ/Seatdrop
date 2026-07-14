@@ -64,6 +64,10 @@ function mergeOrders(current: Order[], incoming: Order[]): Order[] {
 
 function seatAnnouncement(order: Order): string {
   const { section, row, seat_no: seatNo } = order.seat
+  if (section && !seatNo && (row === 'front' || row === 'middle' || row === 'rear')) {
+    const zoneLabel = row === 'front' ? '앞쪽' : row === 'middle' ? '중간' : '뒤쪽'
+    return `${section} 블록 ${zoneLabel}`
+  }
   return [section && `${section}구역`, row && `${row}열`, seatNo && `${seatNo}번`]
     .filter(Boolean)
     .join(' ') || order.seat.raw || '좌석 미상'

@@ -21,15 +21,18 @@ type View = "menu" | "checkout" | "success";
 type PaymentMode = "upi_demo" | "pay_at_seat";
 
 interface SeatDraft {
-  section: string;
-  row: string;
-  seat: string;
+  block: string;
+  zone: DeliveryZone | "";
 }
+
+type DeliveryZone = "front" | "middle" | "rear";
 
 interface SavedDraft {
   cart: Record<string, number>;
   phone: string;
   selectedStore: string;
+  block: string;
+  zone: DeliveryZone | "";
 }
 
 const DRAFT_KEY = "seatdrop-qr-draft-v1";
@@ -38,17 +41,32 @@ const STORE_LABELS: Record<string, { name: string; description: string }> = {
   vendor_b: { name: "Indian favourites", description: "Hot stadium meals" },
   vendor_c: { name: "Match snacks", description: "Burgers, nachos and popcorn" },
 };
+const DELIVERY_ZONES: Array<{ value: DeliveryZone; label: string; description: string }> = [
+  { value: "front", label: "Front", description: "Near the field" },
+  { value: "middle", label: "Middle", description: "Centre rows" },
+  { value: "rear", label: "Rear", description: "Upper/back rows" },
+];
 
 function cleanSeatPart(value: string | null): string {
   return value?.trim().replace(/[^A-Za-z0-9-]/g, "").slice(0, 12) ?? "";
 }
 
-function readSeat(): SeatDraft {
+function isDeliveryZone(value: unknown): value is DeliveryZone {
+  return value === "front" || value === "middle" || value === "rear";
+}
+
+function readSeat(saved: SavedDraft): SeatDraft {
   const query = new URLSearchParams(window.location.search);
+  const queryBlock = cleanSeatPart(query.get("block") ?? query.get("section"));
+  const queryZone = query.get("zone");
+  const block = queryBlock || saved.block;
   return {
-    section: cleanSeatPart(query.get("section")),
-    row: cleanSeatPart(query.get("row")),
-    seat: cleanSeatPart(query.get("seat")),
+    block,
+    zone: isDeliveryZone(queryZone)
+      ? queryZone
+      : queryBlock && queryBlock !== saved.block
+        ? ""
+        : saved.zone,
   };
 }
 
@@ -64,17 +82,18 @@ function readDraft(): SavedDraft {
       cart,
       phone: typeof draft?.phone === "string" ? draft.phone : "+91 ",
       selectedStore: typeof draft?.selectedStore === "string" ? draft.selectedStore : "",
+      block: cleanSeatPart(typeof draft?.block === "string" ? draft.block : null),
+      zone: isDeliveryZone(draft?.zone) ? draft.zone : "",
     };
   } catch {
-    return { cart: {}, phone: "+91 ", selectedStore: "" };
+    return { cart: {}, phone: "+91 ", selectedStore: "", block: "", zone: "" };
   }
 }
 
 function seatLabel(seat: SeatDraft): string {
-  if (!seat.section && !seat.row && !seat.seat) return "Seat not set";
-  return [seat.section && `Section ${seat.section}`, seat.row && `Row ${seat.row}`, seat.seat && `Seat ${seat.seat}`]
-    .filter(Boolean)
-    .join(" · ");
+  if (!seat.block) return "Block not set";
+  const zone = DELIVERY_ZONES.find((candidate) => candidate.value === seat.zone)?.label;
+  return zone ? `Block ${seat.block} · ${zone}` : `Block ${seat.block} · Choose position`;
 }
 
 function normalizePhone(value: string): string {
@@ -104,8 +123,12 @@ function readableError(error: unknown): string {
 export default function App({ coreUrl }: { coreUrl: string }) {
   const api = useMemo(() => new OrderApi(coreUrl), [coreUrl]);
   const saved = useMemo(readDraft, []);
+  const blockLocked = useMemo(() => {
+    const query = new URLSearchParams(window.location.search);
+    return Boolean(cleanSeatPart(query.get("block") ?? query.get("section")));
+  }, []);
   const [view, setView] = useState<View>("menu");
-  const [seat, setSeat] = useState<SeatDraft>(readSeat);
+  const [seat, setSeat] = useState<SeatDraft>(() => readSeat(saved));
   const [menuResult, setMenuResult] = useState<MenuResult | null>(null);
   const [menuError, setMenuError] = useState<string | null>(null);
   const [loadingMenu, setLoadingMenu] = useState(true);
@@ -166,11 +189,14 @@ export default function App({ coreUrl }: { coreUrl: string }) {
 
   useEffect(() => {
     try {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify({ cart, phone, selectedStore } satisfies SavedDraft));
+      localStorage.setItem(
+        DRAFT_KEY,
+        JSON.stringify({ cart, phone, selectedStore, block: seat.block, zone: seat.zone } satisfies SavedDraft),
+      );
     } catch {
       // The active in-memory cart remains usable when storage is unavailable.
     }
-  }, [cart, phone, selectedStore]);
+  }, [cart, phone, seat.block, seat.zone, selectedStore]);
 
   const cartItems = useMemo(
     () =>
@@ -212,8 +238,8 @@ export default function App({ coreUrl }: { coreUrl: string }) {
       setPhoneError("Enter a valid 10-digit Indian mobile number.");
       return;
     }
-    if (!seat.section || !seat.row || !seat.seat) {
-      setSubmitError("Section, row and seat are required for delivery.");
+    if (!seat.block || !seat.zone) {
+      setSubmitError("Choose your seating block and whether you are in the front, middle or rear.");
       return;
     }
     if (cartItems.length === 0) {
@@ -234,9 +260,9 @@ export default function App({ coreUrl }: { coreUrl: string }) {
       customer_phone: normalizePhone(phone),
       seat: {
         raw: seatLabel(seat),
-        section: seat.section,
-        row: seat.row,
-        seat_no: seat.seat,
+        section: seat.block,
+        row: seat.zone,
+        seat_no: null,
       },
       items: cartItems.map(({ item, quantity }) => ({
         name: item.id,
@@ -275,8 +301,8 @@ export default function App({ coreUrl }: { coreUrl: string }) {
       <main className="success-view">
         <div className="success-mark"><Check size={34} strokeWidth={3} /></div>
         <p className="eyebrow">ORDER RECEIVED</p>
-        <h1>We’re sending it to your seat.</h1>
-        <p className="success-copy">The vendor has your order. Keep this page open for the order reference.</p>
+        <h1>We’re sending it to your block.</h1>
+        <p className="success-copy">The runner has your block and position. Keep this page open for the order reference.</p>
 
         <section className="receipt" aria-label="Order receipt">
           <div><span>Order</span><strong>#{order.order_id.slice(0, 8).toUpperCase()}</strong></div>
@@ -318,7 +344,7 @@ export default function App({ coreUrl }: { coreUrl: string }) {
 
       <div className="seat-strip">
         <MapPin size={18} />
-        <div><span>DELIVER TO</span><strong>{seatLabel(seat)}</strong></div>
+        <div><span>DELIVERY AREA</span><strong>{seatLabel(seat)}</strong></div>
       </div>
 
       {view === "menu" ? (
@@ -397,22 +423,43 @@ export default function App({ coreUrl }: { coreUrl: string }) {
           <h1>Confirm your delivery</h1>
 
           <section className="checkout-section">
-            <div className="checkout-title"><MapPin size={19} /><h2>Your seat</h2></div>
-            <div className="seat-inputs">
-              {(["section", "row", "seat"] as const).map((field) => (
-                <label key={field}>
-                  <span>{field === "seat" ? "Seat" : field[0].toUpperCase() + field.slice(1)}</span>
-                  <input
-                    value={seat[field]}
-                    inputMode={field === "section" ? "text" : "numeric"}
-                    maxLength={12}
-                    onChange={(event) => {
-                      requestKeyRef.current = null;
-                      setSeat((current) => ({ ...current, [field]: cleanSeatPart(event.target.value) }));
-                    }}
-                  />
-                </label>
-              ))}
+            <div className="checkout-title"><MapPin size={19} /><h2>Delivery area</h2></div>
+            <div className="delivery-inputs">
+              <label className="block-field">
+                <span>Seating block</span>
+                <input
+                  value={seat.block}
+                  inputMode="text"
+                  maxLength={12}
+                  placeholder="e.g. A or East-2"
+                  readOnly={blockLocked}
+                  onChange={(event) => {
+                    requestKeyRef.current = null;
+                    setSeat((current) => ({ ...current, block: cleanSeatPart(event.target.value) }));
+                  }}
+                />
+              </label>
+              <fieldset className="zone-fieldset">
+                <legend>Where are you in the block?</legend>
+                <div className="zone-options">
+                  {DELIVERY_ZONES.map((zone) => (
+                    <button
+                      key={zone.value}
+                      type="button"
+                      className={seat.zone === zone.value ? "selected" : ""}
+                      aria-pressed={seat.zone === zone.value}
+                      onClick={() => {
+                        requestKeyRef.current = null;
+                        setSeat((current) => ({ ...current, zone: zone.value }));
+                      }}
+                    >
+                      <span>{zone.label}</span>
+                      <small>{zone.description}</small>
+                      {seat.zone === zone.value && <Check size={17} />}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
             </div>
           </section>
 
