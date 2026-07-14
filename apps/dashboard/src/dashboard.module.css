@@ -533,6 +533,16 @@
   line-height: 1.55;
 }
 
+.backlogNotice {
+  border: 1px dashed #3a526d;
+  border-radius: 12px;
+  padding: 14px;
+  color: var(--desk-muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  text-align: center;
+}
+
 .orderCard {
   position: relative;
   overflow: hidden;

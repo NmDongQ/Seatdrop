@@ -72,6 +72,7 @@ test("creates, routes, stores, and filters orders using server-owned fields", as
   assert.notEqual(order.order_id, "client-must-not-control-this");
   assert.equal(order.store_id, "vendor_b");
   assert.equal(order.status, "pending");
+  assert.equal(order.items[0].name, "Samosa");
   assert.equal(order.created_at, order.updated_at);
 
   const matching = await app.inject({
@@ -117,6 +118,39 @@ test("rejects invalid, unknown, and multi-store orders", async (t) => {
   });
   assert.equal(multiStore.statusCode, 422);
   assert.equal(multiStore.json().error, "MULTI_STORE_ORDER");
+});
+
+test("replays identical idempotent orders and rejects key reuse", async (t) => {
+  const app = await buildApp({ config: config() });
+  t.after(() => app.close());
+  const key = "qr-order-12345678";
+
+  const first = await app.inject({
+    method: "POST",
+    url: "/api/orders",
+    headers: { "idempotency-key": key },
+    payload: orderInput("coke_350"),
+  });
+  const replay = await app.inject({
+    method: "POST",
+    url: "/api/orders",
+    headers: { "idempotency-key": key },
+    payload: orderInput("coke_350"),
+  });
+
+  assert.equal(first.statusCode, 201);
+  assert.equal(replay.statusCode, 201);
+  assert.equal(first.json().items[0].name, "Coca-Cola 350ml");
+  assert.equal(replay.json().order_id, first.json().order_id);
+
+  const conflict = await app.inject({
+    method: "POST",
+    url: "/api/orders",
+    headers: { "idempotency-key": key },
+    payload: { ...orderInput("coke_350"), customer_phone: "+919999999999" },
+  });
+  assert.equal(conflict.statusCode, 409);
+  assert.equal(conflict.json().error, "IDEMPOTENCY_CONFLICT");
 });
 
 test("enforces the complete order status lifecycle", async (t) => {

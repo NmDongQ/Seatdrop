@@ -7,6 +7,9 @@ import styles from './dashboard.module.css'
 
 type LaneId = 'pending' | 'progress' | 'ready'
 
+const LANE_RENDER_LIMIT = 60
+const HISTORY_RENDER_LIMIT = 30
+
 const LANES: Array<{
   id: LaneId
   title: string
@@ -375,6 +378,16 @@ export default function Dashboard({ config }: { config: DashboardConfig }) {
     [orders],
   )
 
+  const visibleByLane = useMemo(
+    () => ({
+      pending: byLane.pending.slice(0, LANE_RENDER_LIMIT),
+      progress: byLane.progress.slice(0, LANE_RENDER_LIMIT),
+      ready: byLane.ready.slice(0, LANE_RENDER_LIMIT),
+    }),
+    [byLane],
+  )
+  const visibleHistory = history.slice(0, HISTORY_RENDER_LIMIT)
+
   const pendingCount = byLane.pending.length
 
   const selectLane = (laneId: LaneId) => {
@@ -529,7 +542,7 @@ export default function Dashboard({ config }: { config: DashboardConfig }) {
               </div>
             ) : (
               <ol className={styles.cardList}>
-                {byLane[lane.id].map((order) => (
+                {visibleByLane[lane.id].map((order) => (
                   <li key={order.order_id}>
                     <OrderCard
                       order={order}
@@ -541,6 +554,11 @@ export default function Dashboard({ config }: { config: DashboardConfig }) {
                     />
                   </li>
                 ))}
+                {byLane[lane.id].length > LANE_RENDER_LIMIT ? (
+                  <li className={styles.backlogNotice}>
+                    다음 {byLane[lane.id].length - LANE_RENDER_LIMIT}건은 앞 주문을 처리하면 자동으로 표시됩니다.
+                  </li>
+                ) : null}
               </ol>
             )}
           </section>
@@ -556,7 +574,7 @@ export default function Dashboard({ config }: { config: DashboardConfig }) {
           <p className={styles.emptyHistory}>완료되거나 거절된 주문이 아직 없습니다.</p>
         ) : (
           <ol className={styles.historyGrid}>
-            {history.map((order) => (
+            {visibleHistory.map((order) => (
               <li key={order.order_id}>
                 <OrderCard
                   order={order}
