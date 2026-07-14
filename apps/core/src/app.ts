@@ -27,6 +27,19 @@ function queryString(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
 }
 
+function idempotencyKey(value: unknown): string | undefined {
+  const key = Array.isArray(value) ? value[0] : value;
+  if (key === undefined) return undefined;
+  if (typeof key !== "string" || !/^[A-Za-z0-9._:-]{8,128}$/.test(key)) {
+    throw new ApiDomainError(
+      400,
+      "VALIDATION_ERROR",
+      "Idempotency-Key must be 8-128 URL-safe characters",
+    );
+  }
+  return key;
+}
+
 function corsOriginForStream(config: AppConfig, origin: unknown): string | undefined {
   if (config.corsOrigins === true) return "*";
   if (typeof origin !== "string") return undefined;
@@ -78,7 +91,10 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   });
 
   app.post("/api/orders", async (request, reply) => {
-    const order = service.create(parseCreateOrderInput(request.body));
+    const order = service.create(
+      parseCreateOrderInput(request.body),
+      idempotencyKey(request.headers["idempotency-key"]),
+    );
     return reply.status(201).send(order);
   });
 

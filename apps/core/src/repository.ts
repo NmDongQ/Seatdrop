@@ -7,8 +7,9 @@ export interface OrderFilters {
 
 export interface OrderRepository {
   initialize(): void;
-  createOrder(order: Order, calculatedTotal: number): Order;
+  createOrder(order: Order, calculatedTotal: number, idempotencyKey?: string): Order;
   getOrder(orderId: string): Order | null;
+  getOrderByIdempotencyKey(idempotencyKey: string): Order | null;
   listOrders(filters: OrderFilters): Order[];
   updateOrderStatus(
     orderId: string,

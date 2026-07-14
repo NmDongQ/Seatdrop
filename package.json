@@ -12,12 +12,16 @@
     "dev:ingestion": "tsx apps/ingestion/src/server.ts",
     "dev:core-stub": "tsx apps/ingestion/src/core-stub.ts",
     "dev:dashboard": "npm run dev --workspace @seatdrop/dashboard",
+    "dev:order-web": "npm run dev --workspace @seatdrop/order-web",
+    "preview:order-web": "npm run preview --workspace @seatdrop/order-web -- --host 0.0.0.0 --port 3004 --strictPort",
     "dev:core": "tsx apps/core/src/server.ts",
     "build:core": "tsc -p tsconfig.json",
     "build:dashboard": "npm run build --workspace @seatdrop/dashboard",
-    "typecheck": "tsc --noEmit && npm run typecheck --workspace @seatdrop/dashboard",
+    "build:order-web": "npm run build --workspace @seatdrop/order-web",
+    "typecheck": "tsc --noEmit && npm run typecheck --workspace @seatdrop/dashboard && npm run typecheck --workspace @seatdrop/order-web",
     "test:ingestion": "tsx apps/ingestion/src/sample-runner.ts",
     "test:core": "tsx --test apps/core/test/**/*.test.ts",
+    "test:load": "tsx apps/core/test/load-test.ts",
     "test:validation": "tsx apps/ingestion/src/order-validation.test.ts"
   },
   "dependencies": {

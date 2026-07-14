@@ -1,0 +1,9 @@
+{
+  "name": "SeatDrop Stadium Ordering",
+  "short_name": "SeatDrop",
+  "description": "Fast seat delivery for stadium food and drinks.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f6f0",
+  "theme_color": "#0c2418"
+}

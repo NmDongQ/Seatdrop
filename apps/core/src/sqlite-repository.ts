@@ -85,6 +85,7 @@ export class SqliteOrderRepository implements OrderRepository {
 
       CREATE TABLE IF NOT EXISTS orders (
         order_id TEXT PRIMARY KEY,
+        idempotency_key TEXT,
         customer_phone TEXT NOT NULL,
         seat_json TEXT NOT NULL,
         items_json TEXT NOT NULL,
@@ -103,6 +104,15 @@ export class SqliteOrderRepository implements OrderRepository {
         ON orders(store_id, status, created_at DESC);
     `);
 
+    const orderColumns = this.db.prepare("PRAGMA table_info(orders)").all() as Array<{ name: string }>;
+    if (!orderColumns.some((column) => column.name === "idempotency_key")) {
+      this.db.exec("ALTER TABLE orders ADD COLUMN idempotency_key TEXT");
+    }
+    this.db.exec(`
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_idempotency_key
+        ON orders(idempotency_key) WHERE idempotency_key IS NOT NULL;
+    `);
+
     const upsertMenu = this.db.prepare(`
       INSERT INTO menu_items (id, name, price, store_id, aliases_json)
       VALUES (?, ?, ?, ?, ?)
@@ -117,15 +127,16 @@ export class SqliteOrderRepository implements OrderRepository {
     }
   }
 
-  createOrder(order: Order, calculatedTotal: number): Order {
+  createOrder(order: Order, calculatedTotal: number, idempotencyKey?: string): Order {
     this.db.prepare(`
       INSERT INTO orders (
-        order_id, customer_phone, seat_json, items_json, store_id, status,
+        order_id, idempotency_key, customer_phone, seat_json, items_json, store_id, status,
         parse_confidence, needs_clarification, clarification_reason, raw_message,
         calculated_total, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       order.order_id,
+      idempotencyKey ?? null,
       order.customer_phone,
       JSON.stringify(order.seat),
       JSON.stringify(order.items),
@@ -144,6 +155,13 @@ export class SqliteOrderRepository implements OrderRepository {
 
   getOrder(orderId: string): Order | null {
     const row = this.db.prepare("SELECT * FROM orders WHERE order_id = ?").get(orderId) as
+      | OrderRow
+      | undefined;
+    return row ? toOrder(row) : null;
+  }
+
+  getOrderByIdempotencyKey(idempotencyKey: string): Order | null {
+    const row = this.db.prepare("SELECT * FROM orders WHERE idempotency_key = ?").get(idempotencyKey) as
       | OrderRow
       | undefined;
     return row ? toOrder(row) : null;

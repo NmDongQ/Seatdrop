@@ -13,6 +13,19 @@ import type { SseBroker } from "./sse-broker.js";
 interface RouteResult {
   storeId: string;
   calculatedTotal: number;
+  normalizedItems: CreateOrderInput["items"];
+}
+
+function sameCreateRequest(existing: Order, input: CreateOrderInput): boolean {
+  return (
+    existing.customer_phone === input.customer_phone &&
+    JSON.stringify(existing.seat) === JSON.stringify(input.seat) &&
+    JSON.stringify(existing.items) === JSON.stringify(input.items) &&
+    existing.parse_confidence === input.parse_confidence &&
+    existing.needs_clarification === input.needs_clarification &&
+    existing.clarification_reason === input.clarification_reason &&
+    existing.raw_message === input.raw_message
+  );
 }
 
 function normalize(value: string): string {
@@ -53,7 +66,11 @@ function routeOrder(input: CreateOrderInput, menu: readonly MenuItem[]): RouteRe
     (total, { item, menuItem }) => total + item.quantity * menuItem!.price,
     0,
   );
-  return { storeId: [...stores][0]!, calculatedTotal };
+  const normalizedItems = matched.map(({ item, menuItem }) => ({
+    ...item,
+    name: menuItem!.name,
+  }));
+  return { storeId: [...stores][0]!, calculatedTotal, normalizedItems };
 }
 
 export class OrderService {
@@ -63,18 +80,33 @@ export class OrderService {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  create(input: CreateOrderInput): Order {
+  create(input: CreateOrderInput, idempotencyKey?: string): Order {
     const route = routeOrder(input, this.repository.listMenu());
+    const normalizedInput: CreateOrderInput = { ...input, items: route.normalizedItems };
+    if (idempotencyKey) {
+      const existing = this.repository.getOrderByIdempotencyKey(idempotencyKey);
+      if (existing) {
+        if (!sameCreateRequest(existing, normalizedInput)) {
+          throw new ApiDomainError(
+            409,
+            "IDEMPOTENCY_CONFLICT",
+            "Idempotency key was already used for a different order",
+          );
+        }
+        return existing;
+      }
+    }
+
     const timestamp = this.now().toISOString();
     const order: Order = {
-      ...input,
+      ...normalizedInput,
       order_id: randomUUID(),
       store_id: route.storeId,
       status: "pending",
       created_at: timestamp,
       updated_at: timestamp,
     };
-    this.repository.createOrder(order, route.calculatedTotal);
+    this.repository.createOrder(order, route.calculatedTotal, idempotencyKey);
     this.events.publish("order.created", order);
     return order;
   }

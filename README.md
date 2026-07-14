@@ -1,202 +1,106 @@
 # Seatdrop
 
-Stadium SMS ordering system split into three independently developed tasks.
+Seatdrop은 경기장 관람객이 줄을 서지 않고 식음료를 주문하고, 운영자가 좌석 블록 단위로 전달할 수 있게 하는 주문 시스템입니다.
 
-## Structure
+QR 웹 주문을 기본 채널로 사용하고 SMS 주문을 네트워크 취약 상황의 fallback으로 유지합니다.
+
+## 주문 흐름
 
 ```text
-packages/shared/        Shared TypeScript contract for all tasks
-apps/ingestion/         Task 1: QR landing, SMS webhook, Claude parsing, Core POST
-apps/core/              Task 2: Core server, storage, SSE (to be merged)
-apps/dashboard/         Task 3: Vendor dashboard
+블록 QR → 고객 주문 웹 → Core API → 매장별 주문 라우팅 → 실시간 대시보드
+SMS     → Ingestion/LLM ────────┘
 ```
 
-Task 1 is implemented in `apps/ingestion` and only depends on the shared contract plus the Core REST API. Until Task 2 lands, run the local Core stub.
+## 구성
 
-Task 3 is implemented in `apps/dashboard` as a responsive React/Vite operations board. It uses protocol-compatible mock orders until Task 2 Core is available.
+| 경로 | 역할 | 기본 포트 |
+|---|---|---:|
+| `apps/order-web` | 고객 QR/PWA 주문 화면 | `3004` |
+| `apps/ingestion` | SMS 수신, 검증, Claude parser | `3001` |
+| `apps/core` | 메뉴, 주문 저장, 상태 전이, SSE | `4000` |
+| `apps/dashboard` | 매장 운영 대시보드 | `3003` |
+| `packages/shared` | 서비스 간 TypeScript 계약 | - |
 
-## Task 1 Quick Start
+## QR 휴대폰 데모
+
+Mac과 휴대폰을 같은 Wi-Fi에 연결합니다. 처음 한 번만 설치합니다.
 
 ```bash
 npm install
-npm run dev:core-stub
 ```
 
-In another terminal:
+### 1. Core 실행
+
+터미널 1:
 
 ```bash
-CORE_URL=http://localhost:4000 \
-SMS_INBOUND_NUMBER=+910000000000 \
-PROVIDER=stub \
-ANTHROPIC_API_KEY=your_key \
-npm run dev:ingestion
-```
-
-Open:
-
-```text
-http://localhost:3001/qr?section=A&row=12&seat=34
-```
-
-Test the webhook without a real SMS provider:
-
-```bash
-curl -X POST http://localhost:3001/webhooks/sms \
-  -H 'content-type: application/json' \
-  -d '{"from":"+919876543210","text":"A구역 12열 34번 콜라 두개랑 사모사 1개"}'
-```
-
-Test with an Android phone receiving SMS directly:
-
-```bash
-CORE_URL=http://localhost:4000 \
-PROVIDER=phone \
-WEBHOOK_SECRET=dev-secret \
-ANTHROPIC_API_KEY=your_key \
-npm run dev:ingestion
-```
-
-Expose the local ingestion server:
-
-```bash
-ngrok http 3001
-```
-
-Configure an Android automation app such as Tasker or Automate to run on incoming SMS and send:
-
-```http
-POST https://your-ngrok-host/webhooks/sms
-x-seatdrop-secret: dev-secret
-content-type: application/json
-```
-
-```json
-{
-  "from": "<sms sender phone>",
-  "text": "<sms message body>",
-  "receivedAt": "<optional timestamp>"
-}
-```
-
-Run ten dirty-message parser samples:
-
-```bash
-npm run test:ingestion
-```
-
-## Hosted Demo
-
-For a hosted demo without a phone or SMS provider, run the ingestion server with the in-memory Core replacement:
-
-```bash
-CORE_URL=memory \
-PROVIDER=phone \
-WEBHOOK_SECRET=dev-secret \
-ANTHROPIC_API_KEY=your_key \
-npm start
-```
-
-Open:
-
-```text
-http://localhost:3001/demo
-```
-
-The demo page submits simulated SMS JSON to `POST /webhooks/sms` and lists saved orders from `GET /api/orders`.
-
-Render deployment is preconfigured in `render.yaml` as `seatdrop-ingestion-demo`. Create a Render Web Service from this repo and set these environment variables:
-
-```text
-CORE_URL=memory
-PROVIDER=phone
-ANTHROPIC_MODEL=claude-sonnet-4-6
-WEBHOOK_SECRET=<demo secret>
-ANTHROPIC_API_KEY=<Claude API key>
-```
-
-After deployment, open:
-
-```text
-https://your-render-service.onrender.com/demo
-```
-
-## Task 3 Dashboard
-
-```bash
-npm install
-cp apps/dashboard/.env.example apps/dashboard/.env.local
-npm run dev:dashboard
-```
-
-Open `http://localhost:3003`. Mock mode loads current orders, emits alternating `order.created` and `order.updated` events every nine seconds, supports the full status flow, and exercises visual/audio alerts. Click **소리 알림 시작** once to unlock browser audio.
-
-Connect Task 2 Core with:
-
-```dotenv
-VITE_CORE_URL=https://core.example.com
-VITE_STORE_ID=vendor_a
-VITE_USE_MOCKS=false
-```
-
-All dashboard I/O is isolated in `apps/dashboard/src/api.ts`: initial `GET /api/orders`, `EventSource` SSE with reconnect/reconciliation, and `PATCH /api/orders/:id/status`. A cross-origin Core must allow the dashboard origin for REST, PATCH preflight, and SSE.
-
-## Task 2 Core Server
-
-Task 2 is implemented in `apps/core` with Fastify, SQLite, strict status transitions, menu-based store routing, and store-filtered SSE. The shared protocol remains in `packages/shared/types.ts`.
-
-```bash
-npm install
-cp .env.example .env
+LAN_IP=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1)
+CORS_ORIGINS="http://${LAN_IP}:3004,http://localhost:3004,http://localhost:3003" \
 npm run dev:core
 ```
 
-The default Core URL is `http://localhost:4000`.
+### 2. 고객 주문 화면 빌드 및 실행
 
-| Method | Path | Purpose |
-|---|---|---|
-| `GET` | `/health` | Health check |
-| `GET` | `/api/menu` | Canonical menu catalog |
-| `POST` | `/api/orders` | Create and route an order |
-| `GET` | `/api/orders?store_id=&status=` | Filter current orders |
-| `PATCH` | `/api/orders/:id/status` | Validate and apply a status transition |
-| `GET` | `/api/stream?store_id=` | Store-filtered SSE stream |
-| `POST` | `/api/orders/seed` | Development order injection |
+개발 서버보다 휴대폰 로딩이 빠른 production preview를 사용합니다.
 
-SSE uses named events plus the shared JSON envelope:
-
-```text
-id: 1
-event: order.created
-data: {"event":"order.created","data":{...Order}}
-```
-
-Unknown menu items and cross-store orders are rejected rather than silently routed. `Last-Event-ID` replays retained events for the requested store after reconnect.
-
-Validate both tasks with:
+터미널 2:
 
 ```bash
-npm run typecheck
-npm run test:ingestion
-npm run test:core
-npm run build:dashboard
+LAN_IP=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1)
+VITE_CORE_URL="http://${LAN_IP}:4000" \
+VITE_PUBLIC_ORDER_URL="http://${LAN_IP}:3004" \
+npm run build:order-web
+
+npm run preview:order-web
 ```
 
-## Environment
+### 3. 매장 대시보드 실행
 
-| Variable | Default | Purpose |
-|---|---:|---|
-| `PORT` | `3001` | Task 1 server port |
-| `CORE_URL` | `http://localhost:4000` | Task 2 base URL |
-| `ANTHROPIC_API_KEY` | unset | Claude API key. If absent, dev fallback parser is used. |
-| `ANTHROPIC_MODEL` | `claude-sonnet-4-6` | Sonnet-class Claude model |
-| `SMS_INBOUND_NUMBER` | `+910000000000` | SMS number for QR deep links |
-| `PROVIDER` | `stub` | `stub`, `phone`, `twilio`, `msg91`, or `gupshup` |
-| `WEBHOOK_SECRET` | unset | Optional shared secret required by `x-seatdrop-secret` header or `?secret=` query |
-| `DATABASE_URL` | `sqlite:./data/seatdrop.sqlite` | Task 2 SQLite location |
-| `ALLOW_SEED` | development `true` | Enable Task 2 seed endpoint |
-| `CORS_ORIGINS` | `*` | Comma-separated dashboard origins |
-| `SSE_KEEP_ALIVE_MS` | `15000` | SSE keep-alive interval |
+터미널 3:
 
-## Integration Notes
+```bash
+VITE_CORE_URL=http://localhost:4000 \
+VITE_STORE_ID=vendor_a \
+VITE_USE_MOCKS=false \
+npm run dev:dashboard
+```
 
-Task 1 sends `POST /api/orders` with server-owned fields omitted: `order_id`, `store_id`, `status`, `created_at`, and `updated_at`. Switching from the local stub to Task 2 only requires changing `CORE_URL`.
+### 4. QR 열기
+
+Mac의 LAN IP가 `192.168.0.20`이고 A 블록을 테스트한다면:
+
+```text
+QR 포스터  http://192.168.0.20:3004/?poster=1&block=A
+직접 주문  http://192.168.0.20:3004/?block=A
+대시보드  http://localhost:3003
+```
+
+`localhost`가 들어간 QR은 휴대폰에서 열리지 않습니다. 블록마다 QR 하나를 만들고 같은 블록 안에는 동일한 QR을 반복 부착합니다.
+
+## 주요 명령
+
+| 명령 | 용도 |
+|---|---|
+| `npm run dev:core` | Core 개발 서버 |
+| `npm run dev:order-web` | QR 주문 개발 서버 |
+| `npm run preview:order-web` | 빌드된 QR 주문 화면의 빠른 로컬 호스팅 |
+| `npm run dev:ingestion` | SMS ingestion 서버 |
+| `npm run dev:dashboard` | 매장 대시보드 |
+| `npm run typecheck` | 전체 TypeScript 검사 |
+| `npm run test:core` | Core API 테스트 |
+| `npm run test:ingestion` | SMS parser 샘플 테스트 |
+| `npm run test:load` | Core 주문 부하 테스트 |
+
+## 서비스 문서
+
+- [QR 주문 서비스](docs/services/qr-ordering.md)
+- [SMS Ingestion](docs/services/sms-ingestion.md)
+- [Core API](docs/services/core.md)
+- [매장 대시보드](docs/services/vendor-dashboard.md)
+- [서비스 문서 관리 규칙](docs/services/README.md)
+
+각 기능 브랜치는 루트 README에 세부 내용을 누적하지 않고 자신이 소유한 `docs/services/<service>.md`를 갱신합니다.
+
+## 현재 범위
+
+이 저장소는 경기장 데모와 아키텍처 검증용 프로토타입입니다. UPI는 실제 결제가 아니며, 로컬 SQLite와 단일 프로세스 구성은 운영 배포 전에 PostgreSQL, Redis, queue, 관리형 인도 리전 인프라로 교체해야 합니다.
