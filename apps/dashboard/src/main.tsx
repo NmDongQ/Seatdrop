@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import type { DashboardConfig } from "./api";
 import Dashboard from "./dashboard";
+import VenueShowcase from "./venue-showcase";
 import "./index.css";
 
 function firstNonEmpty(...values: Array<string | undefined>): string {
@@ -18,8 +19,10 @@ const config: DashboardConfig = {
   mode: !coreUrl || mockSetting === "true" ? "mock" : "real",
 };
 
+const showcase = new URLSearchParams(window.location.search).get("showcase") === "1";
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <Dashboard config={config} />
+    {showcase ? <VenueShowcase /> : <Dashboard config={config} />}
   </StrictMode>,
 );
